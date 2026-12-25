@@ -14,8 +14,6 @@
 //! outside of a memory store — for example, to schedule a periodic
 //! [`MemoryConsolidation`](crate::MemoryConsolidation) pass.
 
-use core::f64;
-
 /// Preset forgetting models for [`ForgettingCurve`].
 ///
 /// Each variant matches a well-known retention profile from cognitive
@@ -75,7 +73,7 @@ impl ForgettingCurve {
     /// `S = half_life / ln(2)`.
     #[must_use]
     pub fn ebbinghaus_with_half_life(half_life: f64) -> Self {
-        let stability = half_life / f64::consts::LN_2;
+        let stability = half_life / core::f64::consts::LN_2;
         Self::new(ForgettingModel::Ebbinghaus { stability })
     }
 

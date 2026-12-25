@@ -156,9 +156,7 @@ impl ShortTermMemory {
 
     /// Clear all entries (does not reset `current_tick`).
     pub fn clear(&mut self) {
-        for slot in &mut self.buffer {
-            *slot = None;
-        }
+        self.buffer.fill(None);
         self.head = 0;
         self.len = 0;
     }
