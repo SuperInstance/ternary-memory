@@ -98,7 +98,7 @@ Results are sorted by relevance (descending), enabling priority-weighted retriev
 Periodic consolidation transfers STM entries to LTM statistics:
 
 ```
-For each decision in STM.drain():
+For each decision in STM.drain():   // oldest first
     LTM.observe(decision.action, decision.outcome)
     If decision.outcome ≥ breakthrough_threshold:
         Episodic.store(Breakthrough episode)
@@ -117,11 +117,11 @@ Breakthrough and near-miss are mutually exclusive: a single decision produces at
 | `ShortTermMemory::drain()` | O(capacity) | O(capacity) |
 | `LongTermMemory::observe(label, x)` | O(k) | O(1) |
 | `LongTermMemory::get(label)` | O(k) | O(1) |
-| `EpisodicMemory::store(e)` | O(1) amortised | O(1) |
+| `EpisodicMemory::store(e)` | O(1) amortised; O(m) once full | O(1) |
 | `EpisodicMemory::recall_top(n)` | O(m log m) | O(m) |
 | `MemoryIndex::query_all(tags)` | O(N · T) | O(k) |
 | `ForgettingCurve::retention(t)` | O(1) | O(1) |
-| `MemoryConsolidation::consolidate()` | O(\|STM\|) | O(1) |
+| `MemoryConsolidation::consolidate()` | O(capacity + \|STM\| · labels) | O(\|STM\|) |
 
 Where N = indexed entries, T = query tags, k = results, m = episodes stored, \|STM\| = entries drained from STM.
 
@@ -224,7 +224,7 @@ This crate implements the **η (eta) layer** cognitive substrate in the γ + η 
 - **γ (gamma)**: External coordination — when to trigger consolidation, how to share memory across federated agents, distributed memory consistency. Provided by ecosystem crates (`ternary-federated`, `ternary-lease`).
 - **C**: The complete agent cognitive system. γ decides when to consolidate and share; η does the actual storage and retrieval.
 
-The ternary connection: agent decisions are evaluated as ternary outcomes (bad/neutral/good = {-1, 0, +1}), and the Ebbinghaus decay naturally weights recent ternary decisions more heavily in STM.
+Despite the name, nothing here is ternary: outcomes are plain `f64`. Feed in -1, 0 and +1 if your agent decides that way.
 
 ## Numerical-Stability & Edge-Case Guarantees
 
@@ -232,6 +232,8 @@ A few guarantees the crate is explicitly tested for:
 
 - **Welford variance** matches a two-pass reference within `1e-3` even on adversarial inputs (large nearly-equal values that defeat the naive `Σx² − (Σx)²/n` formula).
 - **NaN-safe ranking.** `LongTermMemory::best_label`, `EpisodicMemory::recall_top`, and `MemoryIndex::query_{all,any}` skip NaN entries instead of silently letting them win the comparison. (`partial_cmp().unwrap_or(Equal)` is never used; comparisons go through `f64::total_cmp`.)
+- **Merge keeps the spread.** `LongTermMemory::merge` gives the same count, mean and variance as observing both sets of outcomes (compared on 2000 random pairs).
+- **Age order survives wraparound.** `drain` returns the oldest decision first, so consolidation evicts the oldest episode.
 - **Capacity zero is legal.** `ShortTermMemory::new(0, _)` and `EpisodicMemory::new(0)` are no-ops rather than panicking.
 - **Complete forgetting is well-defined.** A `Linear` curve at `t ≥ horizon` returns retention exactly `0.0`; `weighted_average_outcome` then returns `0.0` rather than dividing by zero total weight.
 
