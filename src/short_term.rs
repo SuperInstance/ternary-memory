@@ -156,9 +156,7 @@ impl ShortTermMemory {
 
     /// Clear all entries (does not reset `current_tick`).
     pub fn clear(&mut self) {
-        for slot in &mut self.buffer {
-            *slot = None;
-        }
+        self.buffer.fill(None);
         self.head = 0;
         self.len = 0;
     }
@@ -194,12 +192,13 @@ impl ShortTermMemory {
         weighted_sum / total_weight
     }
 
-    /// Drain all entries, returning them in arbitrary (buffer) order. Resets
-    /// the buffer to empty (but does not reset `current_tick`).
+    /// Drain all entries, returning them in the order they were stored, oldest
+    /// first. Resets the buffer to empty (but does not reset `current_tick`).
     pub fn drain(&mut self) -> Vec<Decision> {
         let mut decisions = Vec::with_capacity(self.len);
-        for slot in self.buffer.iter_mut() {
-            if let Some(d) = slot.take() {
+        for i in 0..self.len {
+            let idx = (self.head + self.capacity - self.len + i) % self.capacity;
+            if let Some(d) = self.buffer[idx].take() {
                 decisions.push(d);
             }
         }

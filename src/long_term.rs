@@ -186,15 +186,18 @@ impl LongTermMemory {
     /// Merge another long-term memory into this one.
     ///
     /// Counts are summed; means are combined as count-weighted averages; best
-    /// and worst outcomes are the running max/min across both. Per-label
-    /// variance is **not** reconstructed (it can't be from a summary alone), so
-    /// the merged summary's variance is left as this side's value. Summaries
-    /// for labels not already present are cloned verbatim.
+    /// and worst outcomes are the running max/min across both. M₂ is combined
+    /// with the pairwise update of Chan, Golub and LeVeque, so the result is the
+    /// same as observing both sets of outcomes. Summaries for labels not already
+    /// present are cloned verbatim.
     pub fn merge(&mut self, other: &LongTermMemory) {
         for summary in &other.summaries {
             if let Some(own) = self.summaries.iter_mut().find(|s| s.label == summary.label) {
                 let total = own.count + summary.count;
                 if total > 0 {
+                    let delta = summary.mean_outcome - own.mean_outcome;
+                    own.variance += summary.variance
+                        + delta * delta * own.count as f64 * summary.count as f64 / total as f64;
                     own.mean_outcome = (own.mean_outcome * own.count as f64
                         + summary.mean_outcome * summary.count as f64)
                         / total as f64;

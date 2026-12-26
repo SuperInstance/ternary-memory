@@ -94,7 +94,8 @@ impl EpisodicMemory {
     #[must_use]
     pub fn new(max_episodes: usize) -> Self {
         Self {
-            episodes: Vec::with_capacity(max_episodes),
+            // The limit may be huge; grow as it fills.
+            episodes: Vec::with_capacity(max_episodes.min(1024)),
             max_episodes,
         }
     }
